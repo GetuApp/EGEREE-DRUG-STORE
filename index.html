@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>EGERE DRUG STORE | Online Inventory + Sales</title>
+    <!-- Google Fonts + Font Awesome -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background: #f0f4f9; padding: 24px 20px; color: #102b3b; }
+        .app-wrapper { max-width: 1480px; margin: 0 auto; }
+        .store-header {
+            background: linear-gradient(125deg, #0b3b4f 0%, #136b8a 100%);
+            border-radius: 38px;
+            padding: 20px 28px;
+            margin-bottom: 28px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 15px 30px -12px rgba(0,0,0,0.2);
+        }
+        .brand-area { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+        .logo-img { background: rgba(255,255,255,0.2); border-radius: 60px; padding: 6px 14px; backdrop-filter: blur(4px); cursor: pointer; }
+        .logo-img img { height: 58px; width: auto; border-radius: 40px; background: white; padding: 4px; }
+        .store-title h1 { color: white; font-size: 1.7rem; font-weight: 800; }
+        .bilingual-names { display: flex; gap: 18px; margin-top: 6px; flex-wrap: wrap; }
+        .bilingual-names span { color: #FFE6C0; font-size: 0.8rem; font-weight: 500; }
+        .header-actions { display: flex; gap: 12px; align-items: center; }
+        .contact-info { background: rgba(255,255,255,0.15); border-radius: 60px; padding: 6px 18px; display: flex; gap: 16px; }
+        .contact-info a { color: white; text-decoration: none; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 8px; }
+        .lock-btn { background: rgba(255,215,150,0.25); border: 1px solid rgba(255,230,170,0.6); border-radius: 50px; padding: 8px 22px; font-weight: 700; font-size: 0.85rem; color: #FFE6B0; cursor: pointer; display: inline-flex; align-items: center; gap: 10px; }
+        .inventory-panel { display: none; animation: fadeSlideUp 0.3s ease; }
+        .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px,1fr)); gap: 20px; margin-bottom: 28px; }
+        .stat-card { background: white; border-radius: 28px; padding: 16px 18px; display: flex; align-items: center; gap: 16px; box-shadow: 0 6px 14px rgba(0,0,0,0.03); border: 1px solid #e2edf5; }
+        .stat-icon { width: 50px; height: 50px; background: #eef3fc; border-radius: 30px; display: flex; align-items: center; justify-content: center; font-size: 24px; color: #136b8a; }
+        .stat-info h3 { font-size: 1.7rem; font-weight: 800; color: #0c3e53; }
+        .stat-info p { font-size: 0.75rem; color: #5c7e98; }
+        .action-bar { background: white; border-radius: 44px; padding: 14px 24px; margin-bottom: 28px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; border: 1px solid #dfeaf3; }
+        .btn-primary { background: #136b8a; border: none; padding: 10px 24px; border-radius: 50px; font-weight: 700; color: white; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+        .btn-secondary { background: #2c7a4d; border: none; padding: 10px 24px; border-radius: 50px; font-weight: 700; color: white; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+        .search-box { background: #f8fafd; border-radius: 60px; padding: 4px 18px; border: 1px solid #cdddee; display: flex; align-items: center; }
+        .search-box input { border: none; background: transparent; padding: 10px 12px; width: 220px; outline: none; }
+        .inventory-card { background: white; border-radius: 32px; overflow-x: auto; box-shadow: 0 12px 25px rgba(0,0,0,0.04); border: 1px solid #eaf1f8; }
+        .inventory-table { width: 100%; border-collapse: collapse; min-width: 1000px; }
+        .inventory-table th { text-align: left; padding: 16px 14px; background: #fbfdff; font-weight: 700; color: #1b5a78; border-bottom: 1px solid #e3eef9; font-size: 0.8rem; }
+        .inventory-table td { padding: 12px 14px; border-bottom: 1px solid #ecf3fa; vertical-align: middle; font-size: 0.85rem; }
+        .badge-stock { background: #e0f0e6; color: #1d753f; padding: 4px 12px; border-radius: 40px; font-weight: 700; font-size: 0.7rem; }
+        .badge-low { background: #ffe8e0; color: #bc4c2e; }
+        .action-icons i { font-size: 1.1rem; margin: 0 5px; cursor: pointer; color: #6e8da8; }
+        .action-icons i:hover { color: #136b8a; }
+        .sell-icon { color: #2c7a4d !important; }
+        .report-section { margin-top: 32px; background: white; border-radius: 32px; padding: 20px; border: 1px solid #eaf1f8; }
+        .report-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+        .report-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+        .report-table th, .report-table td { padding: 12px 10px; text-align: left; border-bottom: 1px solid #eef2f8; }
+        .total-sales { font-weight: 800; margin-top: 16px; text-align: right; font-size: 1rem; }
+        .modal-overlay { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 2200; }
+        .modal-container { background: white; width: 92%; max-width: 550px; border-radius: 44px; padding: 28px 30px; animation: fadeScale 0.2s; }
+        .modal-container input, .modal-container select { width:100%; padding:10px 16px; margin: 6px 0 16px; border:1px solid #cbdde9; border-radius: 50px; outline: none; }
+        .modal-buttons { display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px; }
+        .btn-cancel { background:#edf2f7; border:none; padding:8px 20px; border-radius:40px; font-weight:600; cursor:pointer;}
+        .btn-save { background:#136b8a; border:none; padding:8px 24px; border-radius:40px; font-weight:600; color:white; cursor:pointer;}
+        footer { text-align: center; margin-top: 40px; display: flex; justify-content: center; gap: 28px; flex-wrap: wrap; color: #6a8aa3; font-size: 0.75rem; }
+        .developer-link { background: #eef2f8; border-radius: 50px; padding: 5px 18px; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; color: #136b8a; font-weight: 600; }
+        @keyframes fadeSlideUp { from { opacity: 0; transform: translateY(15px);} to { opacity: 1; transform: translateY(0);} }
+        @keyframes fadeScale { from { opacity: 0; transform: scale(0.96);} to { opacity: 1; transform: scale(1);} }
+        @media (max-width: 750px) { .store-header { flex-direction: column; text-align: center; gap: 15px; } .action-bar { flex-direction: column; align-items: stretch; } }
+    </style>
+</head>
+<body>
+<div class="app-wrapper">
+    <div class="store-header">
+        <div class="brand-area">
+            <div class="logo-img" id="logoUnlockHint">
+                <img src="https://i.ibb.co/kgF1WX4n/logo.png" alt="EGERE Logo" onerror="this.src='https://via.placeholder.com/60?text=EGERE';">
+            </div>
+            <div class="store-title">
+                <h1>EGERE DRUG STORE</h1>
+                <div class="bilingual-names">
+                    <span><i class="fas fa-language"></i> Dunkaana Qorichaa Egeree</span>
+                    <span><i class="fas fa-language"></i> ኤጌሬ መድሃኒት መደብር</span>
+                </div>
+            </div>
+        </div>
+        <div class="header-actions">
+            <div class="contact-info">
+                <a href="tel:+251923110345"><i class="fas fa-phone-alt"></i> 092 311 0345</a>
+                <a href="https://share.google/HkxdKR5wNJ3G80IrV" target="_blank"><i class="fas fa-map-marker-alt"></i> Location</a>
+            </div>
+            <div class="lock-btn" id="unlockInventoryBtn"><i class="fas fa-lock"></i> Inventory Access</div>
+        </div>
+    </div>
+
+    <div id="inventoryPanel" class="inventory-panel">
+        <div class="stats-row">
+            <div class="stat-card"><div class="stat-icon"><i class="fas fa-pills"></i></div><div class="stat-info"><h3 id="totalProducts">0</h3><p>Total Medicines</p></div></div>
+            <div class="stat-card"><div class="stat-icon"><i class="fas fa-exclamation-triangle"></i></div><div class="stat-info"><h3 id="lowStockCount">0</h3><p>Low Stock (≤50)</p></div></div>
+            <div class="stat-card"><div class="stat-icon"><i class="fas fa-coins"></i></div><div class="stat-info"><h3 id="totalValueETB">0 ETB</h3><p>Inventory Value</p></div></div>
+            <div class="stat-card"><div class="stat-icon"><i class="fas fa-calendar-week"></i></div><div class="stat-info"><h3 id="expiringCount">0</h3><p>Expiring ≤90 days</p></div></div>
+        </div>
+
+        <div class="action-bar">
+            <div style="display: flex; gap: 12px;">
+                <button class="btn-primary" id="openAddModalBtn"><i class="fas fa-plus-circle"></i> Add Medicine</button>
+                <button class="btn-secondary" id="viewReportBtn"><i class="fas fa-chart-line"></i> Sell Report</button>
+            </div>
+            <div class="search-box"><i class="fas fa-search"></i><input type="text" id="searchInput" placeholder="Search name, batch..."></div>
+        </div>
+
+        <div class="inventory-card">
+            <table class="inventory-table" id="inventoryTable">
+                <thead><tr><th>Medicine</th><th>Batch #</th><th>Category</th><th>Stock</th><th>Price (ETB)</th><th>Expiry</th><th>Supplier</th><th>Actions</th></tr></thead>
+                <tbody id="tableBody"><tr><td colspan="8"><i class="fas fa-spinner fa-pulse"></i> Loading online inventory...</td></tr></tbody>
+            </table>
+        </div>
+
+        <div id="sellReportSection" style="display: none;" class="report-section">
+            <div class="report-header"><h3><i class="fas fa-receipt"></i> Sales Report</h3><button class="btn-cancel" id="closeReportBtn">Close</button></div>
+            <div style="overflow-x: auto;"><table class="report-table" id="salesHistoryTable"><thead><tr><th>Date</th><th>Medicine</th><th>Batch</th><th>Qty Sold</th><th>Unit Price</th><th>Total (ETB)</th></tr></thead><tbody id="salesTbody"><tr><td colspan="6">Loading sales...</td></tr></table></div>
+            <div class="total-sales" id="totalSalesAmount">Total Sales: 0 ETB</div>
+        </div>
+    </div>
+
+    <footer><span><i class="fas fa-cloud"></i> Online Database · Shared Inventory</span><a href="tel:+251912631134" class="developer-link"><i class="fas fa-mobile-alt"></i> Contact Developer</a></footer>
+</div>
+
+<!-- Password Modal -->
+<div id="passwordModal" class="modal-overlay"><div class="modal-container" style="max-width:360px;text-align:center"><i class="fas fa-key" style="font-size:40px;color:#136b8a"></i><h3>Inventory Access</h3><input type="password" id="modalPasswordInput" placeholder="Password"><button id="confirmPasswordBtn" class="btn-save" style="width:100%">Unlock</button><div id="modalPassError" style="color:red;font-size:0.7rem;margin-top:8px"></div></div></div>
+
+<!-- Add/Edit Medicine Modal -->
+<div id="medicineModal" class="modal-overlay"><div class="modal-container"><h3 id="modalTitle">➕ Add Medicine</h3><input type="text" id="medName" placeholder="Medicine name *"><input type="text" id="medBatch" placeholder="Batch Number *"><input type="text" id="medCategory" placeholder="Category"><input type="number" id="medStock" placeholder="Stock quantity *" min="0"><input type="number" id="medPrice" placeholder="Price per unit (ETB) *" min="0"><input type="date" id="medExpiry"><input type="text" id="medSupplier" placeholder="Supplier"><div class="modal-buttons"><button class="btn-cancel" id="closeModalBtn">Cancel</button><button class="btn-save" id="saveMedicineBtn">Save</button></div></div></div>
+
+<!-- Sell Modal -->
+<div id="sellModal" class="modal-overlay"><div class="modal-container" style="max-width:450px;"><h3>💊 Record Sale</h3><p><strong id="sellMedicineName"></strong> (Batch: <span id="sellBatch"></span>)</p><label>Quantity to sell:</label><input type="number" id="sellQuantity" min="1" value="1"><label>Unit Price (ETB):</label><input type="number" id="sellUnitPrice" readonly style="background:#f5f5f5;"><div class="modal-buttons"><button class="btn-cancel" id="closeSellModalBtn">Cancel</button><button class="btn-save" id="confirmSellBtn">Confirm Sale</button></div></div></div>
+
+<script>
+    // ========== FIREBASE CONFIGURATION (REPLACE WITH YOUR OWN) ==========
+    const firebaseConfig = {
+        apiKey: "YOUR_API_KEY",
+        authDomain: "YOUR_PROJECT.firebaseapp.com",
+        projectId: "YOUR_PROJECT_ID",
+        storageBucket: "YOUR_PROJECT.appspot.com",
+        messagingSenderId: "YOUR_SENDER_ID",
+        appId: "YOUR_APP_ID"
+    };
+    // ====================================================================
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    // Collections
+    const medsCollection = db.collection("medicines");
+    const salesCollection = db.collection("sales");
+
+    let currentSellMedicine = null;
+    let editingId = null;
+    let isUnlocked = false;
+    let unsubscribeMeds = null;
+    let unsubscribeSales = null;
+
+    // DOM elements
+    const inventoryPanel = document.getElementById('inventoryPanel');
+    const unlockBtn = document.getElementById('unlockInventoryBtn');
+    const passwordModal = document.getElementById('passwordModal');
+    const modalPasswordInput = document.getElementById('modalPasswordInput');
+    const confirmPasswordBtn = document.getElementById('confirmPasswordBtn');
+    const modalPassError = document.getElementById('modalPassError');
+    const logoHint = document.getElementById('logoUnlockHint');
+    const tableBody = document.getElementById('tableBody');
+    const searchInput = document.getElementById('searchInput');
+    const openAddModalBtn = document.getElementById('openAddModalBtn');
+    const viewReportBtn = document.getElementById('viewReportBtn');
+    const closeReportBtn = document.getElementById('closeReportBtn');
+    const sellReportSection = document.getElementById('sellReportSection');
+    const salesTbody = document.getElementById('salesTbody');
+    const totalSalesSpan = document.getElementById('totalSalesAmount');
+    const medName = document.getElementById('medName');
+    const medBatch = document.getElementById('medBatch');
+    const medCategory = document.getElementById('medCategory');
+    const medStock = document.getElementById('medStock');
+    const medPrice = document.getElementById('medPrice');
+    const medExpiry = document.getElementById('medExpiry');
+    const medSupplier = document.getElementById('medSupplier');
+    const modal = document.getElementById('medicineModal');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const saveBtn = document.getElementById('saveMedicineBtn');
+    const sellModal = document.getElementById('sellModal');
+    const sellMedicineNameSpan = document.getElementById('sellMedicineName');
+    const sellBatchSpan = document.getElementById('sellBatch');
+    const sellQuantity = document.getElementById('sellQuantity');
+    const sellUnitPrice = document.getElementById('sellUnitPrice');
+    const closeSellModalBtn = document.getElementById('closeSellModalBtn');
+    const confirmSellBtn = document.getElementById('confirmSellBtn');
+
+    const CORRECT_PASSWORD = "Tashe-Getu";
+
+    // Real-time listeners
+    function startListeners() {
+        if (unsubscribeMeds) unsubscribeMeds();
+        if (unsubscribeSales) unsubscribeSales();
+        unsubscribeMeds = medsCollection.orderBy("name").onSnapshot((snapshot) => {
+            const medicines = [];
+            snapshot.forEach(doc => medicines.push({ id: doc.id, ...doc.data() }));
+            renderInventory(medicines);
+            updateStats(medicines);
+        });
+        unsubscribeSales = salesCollection.orderBy("date", "desc").onSnapshot((snapshot) => {
+            const sales = [];
+            snapshot.forEach(doc => sales.push({ id: doc.id, ...doc.data() }));
+            renderSalesReport(sales);
+        });
+    }
+
+    function renderInventory(medicines) {
+        const searchTerm = searchInput.value.trim().toLowerCase();
+        let filtered = medicines.filter(m => 
+            m.name.toLowerCase().includes(searchTerm) || 
+            (m.batch && m.batch.toLowerCase().includes(searchTerm)) ||
+            (m.category && m.category.toLowerCase().includes(searchTerm))
+        );
+        if(filtered.length === 0) { tableBody.innerHTML = `<tr><td colspan="8">No medicines found. Add new.</td></tr>`; return; }
+        let html = '';
+        filtered.forEach(m => {
+            const stockClass = m.stock <= 50 ? 'badge-low' : '';
+            html += `<tr>
+                        <td><strong>${escapeHtml(m.name)}</strong></td>
+                        <td>${escapeHtml(m.batch || '—')}</td>
+                        <td>${escapeHtml(m.category || 'General')}</td>
+                        <td><span class="badge-stock ${stockClass}">${m.stock} units</span></td>
+                        <td>${m.price.toLocaleString()} ETB</td>
+                        <td>${m.expiry || '—'}</td>
+                        <td>${escapeHtml(m.supplier || '—')}</td>
+                        <td class="action-icons">
+                            <i class="fas fa-edit" onclick="editMedicine('${m.id}')" title="Edit"></i>
+                            <i class="fas fa-trash-alt" onclick="deleteMedicine('${m.id}')" title="Delete"></i>
+                            <i class="fas fa-cart-shopping sell-icon" onclick="openSellModal('${m.id}')" title="Record Sale"></i>
+                        </td>
+                    </tr>`;
+        });
+        tableBody.innerHTML = html;
+    }
+
+    function updateStats(medicines) {
+        const total = medicines.length;
+        const lowStock = medicines.filter(m => m.stock <= 50).length;
+        const totalValue = medicines.reduce((sum, m) => sum + (m.price * m.stock), 0);
+        const today = new Date(); today.setHours(0,0,0,0);
+        const ninety = new Date(); ninety.setDate(today.getDate()+90);
+        const expiring = medicines.filter(m => m.expiry && new Date(m.expiry) >= today && new Date(m.expiry) <= ninety).length;
+        document.getElementById('totalProducts').innerText = total;
+        document.getElementById('lowStockCount').innerText = lowStock;
+        document.getElementById('totalValueETB').innerHTML = totalValue.toLocaleString() + " ETB";
+        document.getElementById('expiringCount').innerText = expiring;
+    }
+
+    function renderSalesReport(sales) {
+        if(sales.length === 0) { salesTbody.innerHTML = '<tr><td colspan="6">No sales recorded yet.</td></tr>'; totalSalesSpan.innerText = 'Total Sales: 0 ETB'; return; }
+        let total = 0;
+        let rows = '';
+        sales.forEach(sale => {
+            total += sale.total;
+            rows += `<tr>
+                        <td>${new Date(sale.date).toLocaleString()}</td>
+                        <td>${escapeHtml(sale.medicineName)}</td>
+                        <td>${escapeHtml(sale.batch)}</td>
+                        <td>${sale.quantity}</td>
+                        <td>${sale.unitPrice.toLocaleString()} ETB</td>
+                        <td>${sale.total.toLocaleString()} ETB</td>
+                    </tr>`;
+        });
+        salesTbody.innerHTML = rows;
+        totalSalesSpan.innerText = `Total Sales: ${total.toLocaleString()} ETB`;
+    }
+
+    window.editMedicine = async (id) => {
+        const doc = await medsCollection.doc(id).get();
+        if(!doc.exists) return;
+        const med = doc.data();
+        editingId = id;
+        document.getElementById('modalTitle').innerText = '✏️ Edit Medicine';
+        medName.value = med.name;
+        medBatch.value = med.batch || '';
+        medCategory.value = med.category || '';
+        medStock.value = med.stock;
+        medPrice.value = med.price;
+        medExpiry.value = med.expiry || '';
+        medSupplier.value = med.supplier || '';
+        modal.style.display = 'flex';
+    };
+
+    window.deleteMedicine = async (id) => {
+        if(confirm('⚠️ Permanently delete this medicine?')) {
+            await medsCollection.doc(id).delete();
+        }
+    };
+
+    window.openSellModal = async (id) => {
+        const doc = await medsCollection.doc(id).get();
+        if(!doc.exists) return;
+        const med = doc.data();
+        if(med.stock <= 0) { alert('Out of stock!'); return; }
+        currentSellMedicine = { id: doc.id, ...med };
+        sellMedicineNameSpan.innerText = med.name;
+        sellBatchSpan.innerText = med.batch || 'N/A';
+        sellUnitPrice.value = med.price;
+        sellQuantity.value = 1;
+        sellModal.style.display = 'flex';
+    };
+
+    async function recordSale() {
+        if(!currentSellMedicine) return;
+        const qty = parseInt(sellQuantity.value);
+        if(isNaN(qty) || qty <= 0) { alert('Invalid quantity'); return; }
+        if(qty > currentSellMedicine.stock) { alert(`Only ${currentSellMedicine.stock} units available.`); return; }
+        const unitPrice = currentSellMedicine.price;
+        const totalPrice = qty * unitPrice;
+        // Update stock in Firestore
+        const newStock = currentSellMedicine.stock - qty;
+        await medsCollection.doc(currentSellMedicine.id).update({ stock: newStock });
+        // Add sale record
+        await salesCollection.add({
+            date: new Date().toISOString(),
+            medicineId: currentSellMedicine.id,
+            medicineName: currentSellMedicine.name,
+            batch: currentSellMedicine.batch || '—',
+            quantity: qty,
+            unitPrice: unitPrice,
+            total: totalPrice
+        });
+        sellModal.style.display = 'none';
+        alert(`Sale recorded: ${qty} x ${unitPrice} ETB = ${totalPrice} ETB`);
+        currentSellMedicine = null;
+    }
+
+    async function saveMedicine() {
+        const name = medName.value.trim();
+        const batch = medBatch.value.trim();
+        const stock = parseInt(medStock.value);
+        const price = parseFloat(medPrice.value);
+        if(!name) { alert('Medicine name required'); return; }
+        if(!batch) { alert('Batch Number required'); return; }
+        if(isNaN(stock) || stock < 0) { alert('Valid stock required'); return; }
+        if(isNaN(price) || price < 0) { alert('Valid price required'); return; }
+        const data = {
+            name, batch,
+            category: medCategory.value.trim() || 'General',
+            stock, price,
+            expiry: medExpiry.value || null,
+            supplier: medSupplier.value.trim() || ''
+        };
+        if(editingId) {
+            await medsCollection.doc(editingId).update(data);
+        } else {
+            await medsCollection.add(data);
+        }
+        closeMedicineModal();
+    }
+
+    function closeMedicineModal() { modal.style.display = 'none'; editingId = null; }
+    function closeSellModal() { sellModal.style.display = 'none'; currentSellMedicine = null; }
+
+    // Password unlock
+    function unlockInventory(password) {
+        if(password === CORRECT_PASSWORD) {
+            passwordModal.style.display = 'none';
+            inventoryPanel.style.display = 'block';
+            if (!window._listenersStarted) {
+                startListeners();
+                window._listenersStarted = true;
+            }
+        } else {
+            modalPassError.innerText = '❌ Incorrect password.';
+            modalPasswordInput.value = '';
+        }
+    }
+
+    function requestPassword() { passwordModal.style.display = 'flex'; modalPasswordInput.value = ''; modalPassError.innerText = ''; }
+
+    // Event bindings
+    unlockBtn.addEventListener('click', requestPassword);
+    logoHint.addEventListener('click', requestPassword);
+    confirmPasswordBtn.addEventListener('click', () => unlockInventory(modalPasswordInput.value.trim()));
+    modalPasswordInput.addEventListener('keypress', (e) => { if(e.key === 'Enter') unlockInventory(modalPasswordInput.value.trim()); });
+    window.addEventListener('click', (e) => { if(e.target === passwordModal) passwordModal.style.display = 'none'; });
+    openAddModalBtn.addEventListener('click', () => { editingId = null; document.getElementById('modalTitle').innerText = '➕ Add Medicine'; medName.value = ''; medBatch.value = ''; medCategory.value = ''; medStock.value = ''; medPrice.value = ''; medExpiry.value = ''; medSupplier.value = ''; modal.style.display = 'flex'; });
+    closeModalBtn.addEventListener('click', closeMedicineModal);
+    saveBtn.addEventListener('click', saveMedicine);
+    window.addEventListener('click', (e) => { if(e.target === modal) closeMedicineModal(); if(e.target === sellModal) closeSellModal(); });
+    searchInput.addEventListener('input', () => { if(window._listenersStarted) startListeners(); });
+    viewReportBtn.addEventListener('click', () => { sellReportSection.style.display = 'block'; });
+    closeReportBtn.addEventListener('click', () => { sellReportSection.style.display = 'none'; });
+    closeSellModalBtn.addEventListener('click', closeSellModal);
+    confirmSellBtn.addEventListener('click', recordSale);
+
+    inventoryPanel.style.display = 'none';
+
+    function escapeHtml(str) { if(!str) return ''; return str.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+</script>
+</body>
+</html>
